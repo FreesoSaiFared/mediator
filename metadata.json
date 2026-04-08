@@ -1,0 +1,7 @@
+{
+  "name": "AI Mediator",
+  "description": "An AI mediator that settles difficult decisions between partners using voice-to-text and context awareness.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

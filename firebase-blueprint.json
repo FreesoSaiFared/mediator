@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "photoURL": { "type": "string", "description": "The user's profile photo URL." },
+        "coupleId": { "type": "string", "description": "The ID of the couple this user belongs to." },
+        "preferences": { "type": "string", "description": "The user's personal preferences and context for the AI." },
+        "llmMemory": { "type": "string", "description": "The user's imported personality information from other LLMs." }
+      },
+      "required": ["uid", "email"]
+    },
+    "Couple": {
+      "title": "Couple",
+      "description": "A linked pair of users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The couple's unique ID." },
+        "user1Id": { "type": "string", "description": "The ID of the first user." },
+        "user2Id": { "type": "string", "description": "The ID of the second user." },
+        "code": { "type": "string", "description": "A unique 6-digit code used to link the couple." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the couple was linked." }
+      },
+      "required": ["id", "user1Id", "code", "createdAt"]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "A decision or argument being mediated by the AI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The dispute's unique ID." },
+        "coupleId": { "type": "string", "description": "The ID of the couple involved." },
+        "title": { "type": "string", "description": "A short title for the dispute." },
+        "status": { "type": "string", "enum": ["active", "resolved"], "description": "The current status of the dispute." },
+        "decision": { "type": "string", "description": "The final decision made by the AI." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the dispute was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "When the dispute was last updated." }
+      },
+      "required": ["id", "coupleId", "title", "status", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A message in a dispute thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The message's unique ID." },
+        "disputeId": { "type": "string", "description": "The ID of the dispute this message belongs to." },
+        "senderId": { "type": "string", "description": "The ID of the user who sent the message, or 'ai'." },
+        "intendedFor": { "type": "string", "description": "The ID of the user this message is intended for, if sent by AI." },
+        "text": { "type": "string", "description": "The content of the message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the message was sent." }
+      },
+      "required": ["id", "disputeId", "senderId", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles and preferences."
+    },
+    "/couples/{coupleId}": {
+      "schema": { "$ref": "#/entities/Couple" },
+      "description": "Stores linked couples."
+    },
+    "/disputes/{disputeId}": {
+      "schema": { "$ref": "#/entities/Dispute" },
+      "description": "Stores disputes and decisions."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Stores messages within disputes."
+    }
+  }
+}
