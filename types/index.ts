@@ -16,11 +16,14 @@ export interface Couple {
   createdAt: any; // Firestore Timestamp
 }
 
+export type DisputeStage = 'discovery' | 'mapping' | 'negotiation' | 'resolution';
+
 export interface Dispute {
   id: string;
   coupleId: string;
   title: string;
   status: 'active' | 'resolved';
+  stage: DisputeStage;
   decision?: string;
   statusSummary?: string;
   conflictPoints?: string[];
@@ -61,5 +64,30 @@ export interface ChatGPTLog {
   sessionId: string;
   role: 'user' | 'assistant';
   content: string; // Base64 encoded for privacy
+  createdAt: any;
+}
+
+export interface DisputeHistory {
+  id: string;
+  disputeId: string;
+  title: string;
+  stage: DisputeStage;
+  statusSummary?: string;
+  conflictPoints?: string[];
+  decision?: string;
+  createdAt: any;
+}
+
+export interface MediationDraft {
+  id: string;
+  disputeId: string;
+  senderId: string;
+  messageForPartner: string;
+  messageForSender: string;
+  newTitle?: string | null;
+  statusSummary?: string | null;
+  conflictPoints?: string[] | null;
+  newStage?: DisputeStage | null;
+  status: 'pending' | 'approved' | 'rejected';
   createdAt: any;
 }
