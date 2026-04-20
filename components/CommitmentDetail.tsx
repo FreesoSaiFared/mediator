@@ -2,47 +2,35 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { User, Dispute } from '@/types';
+import { User, Commitment } from '@/types';
 import { format } from 'date-fns';
 import { ArrowLeft, Mic, Send, Square, Bot, User as UserIcon, Loader2, CheckCircle2, Sparkles, History, ThumbsUp, ThumbsDown, Edit3 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import DisputeHistory from './DisputeHistory';
-import { useDisputeChat } from '@/hooks/useDisputeChat';
-import { useChatGPTBridge } from '@/hooks/useChatGPTBridge';
+import { useCommitmentChat } from '@/hooks/useCommitmentChat';
 
-export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dispute; profile: User; onBack: () => void }) {
+export default function CommitmentDetail({ commitment, profile, onBack }: { commitment: Commitment; profile: User; onBack: () => void }) {
   const { 
-    messages, 
+    events, 
     drafts, 
     partnerProfile, 
+    couple,
     isAiTyping, 
     sendMessage, 
     approveDraft 
-  } = useDisputeChat(dispute, profile);
-
-  const handleChatGPTResult = useCallback(async (queryId: string, result: string) => {
-    // When ChatGPT returns a result, we re-mediate with that context
-    await sendMessage(''); // Empty text but hook/API will handle it if we pass result
-  }, [sendMessage]);
-
-  const { 
-    isExtActive, 
-    isConsulting, 
-    consult 
-  } = useChatGPTBridge(handleChatGPTResult);
+  } = useCommitmentChat(commitment, profile);
 
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [editedText, setEditedText] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, drafts]);
+  }, [events, drafts]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -87,61 +75,71 @@ export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dis
 
   return (
     <div className="flex flex-col h-full bg-zinc-50 -mx-4 md:-mx-6 px-4 md:px-6 relative overflow-hidden">
-      <AnimatePresence>
-        {showHistory && (
-          <DisputeHistory 
-            disputeId={dispute.id} 
-            onClose={() => setShowHistory(false)} 
-          />
-        )}
-      </AnimatePresence>
-
       <div className="flex items-center gap-4 py-4 border-b border-zinc-200 bg-zinc-50 sticky top-0 z-10">
         <button onClick={onBack} className="p-2 hover:bg-zinc-200 rounded-full transition-colors">
           <ArrowLeft className="w-5 h-5 text-zinc-600" />
         </button>
         <div className="flex-1">
-          <h2 className="font-semibold text-zinc-900 truncate leading-tight">{dispute.title}</h2>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">{dispute.stage || 'discovery'}</span>
+          <h2 className="font-semibold text-zinc-900 truncate leading-tight">{commitment.title}</h2>
+          <div className="flex flex-wrap items-center gap-2 mt-1">
+            <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">{commitment.stage || 'proposal'}</span>
             <span className="w-1 h-1 rounded-full bg-zinc-300" />
-            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Mediation Session</span>
+            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Commitment Session</span>
+            
+            {couple && (
+              <>
+                <span className="w-1 h-1 rounded-full bg-zinc-300" />
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider font-bold">
+                  <span className={commitment.explicitConsentUser1 === 'yes' ? 'text-emerald-600' : commitment.explicitConsentUser1 === 'no' ? 'text-red-600' : 'text-amber-600'}>
+                    {couple.user1Id === profile.uid ? 'You' : (partnerProfile?.displayName || 'Partner')}: {commitment.explicitConsentUser1 || 'pending'}
+                  </span>
+                  <span className="text-zinc-300">|</span>
+                  <span className={commitment.explicitConsentUser2 === 'yes' ? 'text-emerald-600' : commitment.explicitConsentUser2 === 'no' ? 'text-red-600' : 'text-amber-600'}>
+                    {couple.user2Id === profile.uid ? 'You' : (partnerProfile?.displayName || 'Partner')}: {commitment.explicitConsentUser2 || 'pending'}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
         <button 
-          onClick={() => setShowHistory(true)}
-          className="p-2 hover:bg-zinc-100 rounded-full transition-colors text-zinc-600"
-          title="View History"
+          onClick={() => setShowHistory(!showHistory)}
+          className={`p-2 rounded-full transition-colors ${showHistory ? 'bg-indigo-100 text-indigo-600' : 'hover:bg-zinc-200 text-zinc-600'}`}
+          title="Toggle Event History"
         >
           <History className="w-5 h-5" />
         </button>
       </div>
 
+      {showHistory && (
+        <div className="bg-white border-b border-zinc-200 p-4 max-h-64 overflow-y-auto shadow-inner">
+          <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-3">Event History</h3>
+          <div className="space-y-3">
+            {events.map(event => {
+              const actorName = event.actorId === profile.uid ? 'You' : (event.actorId === 'ai' ? 'AI Mediator' : (partnerProfile?.displayName || 'Partner'));
+              return (
+                <div key={`hist-${event.id}`} className="flex items-start justify-between text-sm border-b border-zinc-100 pb-2 last:border-0 last:pb-0">
+                  <div>
+                    <span className="font-medium text-zinc-900">{actorName}</span>
+                    <span className="text-zinc-500 mx-2">did</span>
+                    <span className="font-mono text-xs bg-zinc-100 px-1.5 py-0.5 rounded text-zinc-700">{event.type}</span>
+                  </div>
+                  <div className="text-xs text-zinc-400 whitespace-nowrap ml-4">
+                    {event.createdAt?.toDate ? format(event.createdAt.toDate(), 'MMM d, h:mm a') : 'Just now'}
+                  </div>
+                </div>
+              );
+            })}
+            {events.length === 0 && (
+              <div className="text-sm text-zinc-500 italic">No events recorded yet.</div>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto py-6 space-y-6">
         <AnimatePresence mode="popLayout">
-          {dispute.conflictPoints && dispute.conflictPoints.length > 0 && (
-            <motion.div 
-              key="conflict-points"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-red-50 border border-red-100 rounded-xl p-4 mb-4"
-            >
-              <h3 className="text-xs font-bold text-red-600 uppercase tracking-wider mb-2 flex items-center gap-2">
-                <Square className="w-3 h-3 fill-current" />
-                Core Points of Conflict
-              </h3>
-              <ul className="space-y-2">
-                {dispute.conflictPoints.map((point, i) => (
-                  <li key={i} className="text-sm text-red-900 flex items-start gap-2">
-                    <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
-                    {point}
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          )}
-
-          {dispute.statusSummary && (
+          {commitment.outcomeSummary && (
             <motion.div 
               key="status-summary"
               initial={{ opacity: 0, y: -10 }}
@@ -150,18 +148,18 @@ export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dis
             >
               <Bot className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
               <div className="text-sm text-indigo-900 leading-relaxed">
-                <span className="font-semibold">Where we stand:</span> {dispute.statusSummary}
+                <span className="font-semibold">Where we stand:</span> {commitment.outcomeSummary}
               </div>
             </motion.div>
           )}
 
-          {messages.map((msg) => {
-            const isMe = msg.senderId === profile.uid;
-            const isAi = msg.senderId === 'ai';
+          {events.map((event) => {
+            const isMe = event.actorId === profile.uid;
+            const isAi = event.actorId === 'ai';
 
             return (
               <motion.div 
-                key={msg.id} 
+                key={event.id} 
                 layout
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -176,10 +174,10 @@ export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dis
                   isAi ? 'bg-white border border-zinc-200 text-zinc-800 shadow-sm' : 'bg-indigo-600 text-white shadow-md'
                 }`}>
                   <div className="text-[10px] opacity-70 mb-1 font-bold uppercase tracking-wider">
-                    {isAi ? 'AI Mediator' : 'You'} • {msg.createdAt?.toDate ? format(msg.createdAt.toDate(), 'h:mm a') : 'Now'}
+                    {isAi ? 'AI Mediator' : 'You'} • {event.createdAt?.toDate ? format(event.createdAt.toDate(), 'h:mm a') : 'Now'}
                   </div>
                   <div className="prose prose-sm max-w-none prose-p:leading-relaxed">
-                    <ReactMarkdown>{msg.text}</ReactMarkdown>
+                    <ReactMarkdown>{event.text || ''}</ReactMarkdown>
                   </div>
                 </div>
               </motion.div>
@@ -312,7 +310,7 @@ export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dis
         <div ref={messagesEndRef} />
       </div>
 
-      {dispute.status === 'active' ? (
+      {commitment.status !== 'completed' && commitment.status !== 'canceled' ? (
         <div className="py-4 bg-zinc-50 border-t border-zinc-200 sticky bottom-0">
           <form onSubmit={handleSend} className="flex items-end gap-2">
             <div className="flex items-center gap-2">
@@ -325,25 +323,6 @@ export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dis
               >
                 {isRecording ? <Square className="w-6 h-6 fill-current" /> : <Mic className="w-6 h-6" />}
               </button>
-              {isExtActive && (
-                <button
-                  type="button"
-                  onClick={() => consult(dispute.title)}
-                  disabled={isConsulting}
-                  className={`p-3 rounded-full shrink-0 transition-all ${
-                    isConsulting 
-                    ? 'bg-emerald-100 text-emerald-600 animate-pulse' 
-                    : 'bg-zinc-200 text-zinc-600 hover:bg-zinc-300'
-                  }`}
-                  title="Consult ChatGPT for deep context"
-                >
-                  {isConsulting ? (
-                    <Loader2 className="w-6 h-6 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-6 h-6" />
-                  )}
-                </button>
-              )}
             </div>
             <div className="flex-1 relative">
               <textarea
@@ -373,7 +352,7 @@ export default function DisputeChat({ dispute, profile, onBack }: { dispute: Dis
         <div className="py-6 bg-zinc-50 border-t border-zinc-200 sticky bottom-0 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-100 text-green-700 rounded-full font-medium">
             <CheckCircle2 className="w-5 h-5" />
-            This decision has been resolved.
+            This commitment has been {commitment.status}.
           </div>
         </div>
       )}

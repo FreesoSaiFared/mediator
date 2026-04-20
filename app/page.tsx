@@ -8,8 +8,6 @@ import Dashboard from '@/components/Dashboard';
 import AboutMyself from '@/components/AboutMyself';
 import UserMenu from '@/components/UserMenu';
 import TherapyChat from '@/components/TherapyChat';
-import ChatGPTHistory from '@/components/ChatGPTHistory';
-import ChatGPTStatus from '@/components/ChatGPTStatus';
 import { Loader2, X } from 'lucide-react';
 import Image from 'next/image';
 
@@ -17,7 +15,7 @@ export default function Home() {
   const { user, profile, loading } = useAuth();
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isReconnectOpen, setIsReconnectOpen] = useState(false);
-  const [view, setView] = useState<'dashboard' | 'therapy' | 'chatgpt-history'>('dashboard');
+  const [view, setView] = useState<'dashboard' | 'therapy'>('dashboard');
 
   if (loading) {
     return (
@@ -57,7 +55,6 @@ export default function Home() {
           <h1 className="font-semibold text-zinc-900">AI Mediator</h1>
         </div>
         <div className="flex items-center gap-3">
-          <ChatGPTStatus onOpenHistory={() => setView('chatgpt-history')} />
           <UserMenu 
             profile={profile} 
             onOpenAbout={() => setIsAboutOpen(true)} 
@@ -86,8 +83,6 @@ export default function Home() {
           <LinkCouple profile={profile} />
         ) : view === 'therapy' ? (
           <TherapyChat profile={profile} onBack={() => setView('dashboard')} />
-        ) : view === 'chatgpt-history' ? (
-          <ChatGPTHistory profile={profile} onBack={() => setView('dashboard')} />
         ) : (
           <Dashboard profile={profile} />
         )}

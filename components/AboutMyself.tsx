@@ -24,36 +24,6 @@ export default function AboutMyself({
   const [selectedLlm, setSelectedLlm] = useState<string | null>(null);
   const [pastedMemory, setPastedMemory] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const [isExtActive, setIsExtActive] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
-
-  useEffect(() => {
-    // Check if extension is active
-    const checkExt = () => {
-      window.postMessage({ type: 'REQUEST_EXT_STATUS' }, '*');
-    };
-    
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data.type === 'EXT_STATUS_RESPONSE') {
-        setIsExtActive(true);
-      }
-      if (event.data.type === 'CHATGPT_IMPORT_RESULT') {
-        // The result is already Base64 encoded from the userscript
-        setPastedMemory(event.data.result);
-        setIsImporting(false);
-        setStep("import-prompt"); // Switch to the paste view to show the result
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    const interval = setInterval(checkExt, 2000);
-    checkExt();
-
-    return () => {
-      window.removeEventListener('message', handleMessage);
-      clearInterval(interval);
-    };
-  }, []);
 
   const llms = [
     { id: "chatgpt", name: "ChatGPT (chatgpt.com)" },
@@ -67,14 +37,6 @@ export default function AboutMyself({
 If we don't have enough history yet, please ask me 3 specific questions about a recent conflict to gather data. 
 
 Once you have enough data, please provide a detailed summary that will help another AI understand me deeply. Format it as plain text. I will copy and paste this into another app without reading it.`;
-
-  const handleTriggerImport = () => {
-    setIsImporting(true);
-    window.postMessage({ 
-      type: 'TRIGGER_CHATGPT_IMPORT', 
-      prompt: promptText 
-    }, '*');
-  };
 
   const handleSave = async () => {
     if (!pastedMemory.trim()) return;
@@ -138,29 +100,6 @@ Once you have enough data, please provide a detailed summary that will help anot
                 </div>
                 <ChevronRight className="w-5 h-5 text-indigo-400 group-hover:text-indigo-600" />
               </button>
-
-              {isExtActive && (
-                <button
-                  onClick={handleTriggerImport}
-                  disabled={isImporting}
-                  className="w-full flex items-center justify-between p-4 text-left bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors border border-emerald-200 group relative overflow-hidden"
-                >
-                  <div className="relative z-10">
-                    <div className="font-medium text-emerald-900 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-emerald-600" />
-                      Automated ChatGPT Import
-                    </div>
-                    <div className="text-sm text-emerald-700 mt-1">
-                      {isImporting ? "Importing from ChatGPT..." : "Let the extension fetch your personality from ChatGPT history."}
-                    </div>
-                  </div>
-                  {isImporting ? (
-                    <Loader2 className="w-5 h-5 text-emerald-500 animate-spin" />
-                  ) : (
-                    <ChevronRight className="w-5 h-5 text-emerald-400 group-hover:text-emerald-600" />
-                  )}
-                </button>
-              )}
 
               <button
                 onClick={() => setStep("select-llm")}

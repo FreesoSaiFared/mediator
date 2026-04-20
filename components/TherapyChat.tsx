@@ -9,7 +9,13 @@ import { ArrowLeft, Mic, Send, Square, Bot, User as UserIcon, Loader2, CheckCirc
 import ReactMarkdown from 'react-markdown';
 import { GoogleGenAI, Type } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY });
+let aiClient: GoogleGenAI | null = null;
+const getAiClient = () => {
+  if (!aiClient) {
+    aiClient = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY || '' });
+  }
+  return aiClient;
+};
 
 export default function TherapyChat({ profile, onBack }: { profile: User; onBack: () => void }) {
   const [messages, setMessages] = useState<TherapyMessage[]>([]);
@@ -113,6 +119,7 @@ If you DO NOT have enough information to build a comprehensive profile (you need
 If you DO have enough information to build a comprehensive profile, you MUST call the "save_personality_profile" tool with the detailed summary. Do not output the summary in your text response, use the tool. Then, in your text response, thank the user and let them know their profile has been saved and they can return to the main menu.
       `;
 
+      const ai = getAiClient();
       const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
         contents: prompt,
@@ -150,7 +157,7 @@ If you DO have enough information to build a comprehensive profile, you MUST cal
             });
             setIsProfileSaved(true);
             if (!aiText) {
-              aiText = "Thank you for sharing so openly. I have gathered enough information and saved your personality profile. This will help me mediate your future disputes much more effectively. You can now return to the main menu.";
+              aiText = "Thank you for sharing so openly. I have gathered enough information and saved your personality profile. This will help me mediate your future commitments much more effectively. You can now return to the main menu.";
             }
           }
         }

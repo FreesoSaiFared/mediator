@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 import { adminDb } from '@/lib/firebase-admin';
-import { MediationDraft, Dispute } from '@/types';
+import { MediationDraft, Commitment } from '@/types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,50 +21,47 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Draft already processed' }, { status: 400 });
     }
 
-    const disputeDoc = await adminDb.collection('disputes').doc(draft.disputeId).get();
-    const dispute = disputeDoc.data() as Dispute;
+    const commitmentDoc = await adminDb.collection('commitments').doc(draft.commitmentId).get();
+    const commitment = commitmentDoc.data() as Commitment;
 
     // Determine partnerId
-    const coupleDoc = await adminDb.collection('couples').doc(dispute.coupleId).get();
+    const coupleDoc = await adminDb.collection('couples').doc(commitment.coupleId).get();
     const coupleData = coupleDoc.data();
     const partnerId = coupleData?.user1Id === draft.senderId ? coupleData?.user2Id : coupleData?.user1Id;
 
     const batch = adminDb.batch();
 
     // 1. Save Translated Message for Partner
-    const partnerMsgRef = adminDb.collection('messages').doc();
+    const partnerMsgRef = adminDb.collection('commitment_events').doc();
     batch.set(partnerMsgRef, {
       id: partnerMsgRef.id,
-      disputeId: draft.disputeId,
-      senderId: 'ai',
-      intendedFor: partnerId,
+      commitmentId: draft.commitmentId,
+      actorId: 'ai',
+      type: 'clarified',
       text: editedMessage || draft.messageForPartner,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
 
-    // 2. Update Dispute
+    // 2. Update Commitment
     const isFinal = (editedMessage || draft.messageForPartner).includes('FINAL DECISION:');
-    const disputeUpdate: any = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+    const commitmentUpdate: any = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
     
     if (isFinal) {
-      disputeUpdate.status = 'resolved';
-      disputeUpdate.decision = editedMessage || draft.messageForPartner;
+      commitmentUpdate.status = 'completed';
     }
-    if (draft.newTitle) disputeUpdate.title = draft.newTitle;
-    if (draft.newStage) disputeUpdate.stage = draft.newStage;
+    if (draft.newTitle) commitmentUpdate.title = draft.newTitle;
+    if (draft.newStage) commitmentUpdate.stage = draft.newStage;
 
-    batch.update(adminDb.collection('disputes').doc(draft.disputeId), disputeUpdate);
+    batch.update(adminDb.collection('commitments').doc(draft.commitmentId), commitmentUpdate);
 
     // 3. Save History Snapshot
-    const historyRef = adminDb.collection('dispute_history').doc();
+    const historyRef = adminDb.collection('commitment_history').doc();
     batch.set(historyRef, {
       id: historyRef.id,
-      disputeId: draft.disputeId,
-      title: draft.newTitle || dispute.title,
-      stage: draft.newStage || dispute.stage || 'discovery',
-      statusSummary: draft.statusSummary || dispute.statusSummary,
-      conflictPoints: draft.conflictPoints || dispute.conflictPoints,
-      decision: isFinal ? (editedMessage || draft.messageForPartner) : null,
+      commitmentId: draft.commitmentId,
+      title: draft.newTitle || commitment.title,
+      stage: draft.newStage || commitment.stage || 'proposal',
+      outcomeSummary: draft.statusSummary || commitment.outcomeSummary,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
 

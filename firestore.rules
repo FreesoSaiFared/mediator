@@ -36,7 +36,9 @@ service cloud.firestore {
              (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 500)) &&
              (!('coupleId' in data) || (data.coupleId is string && data.coupleId.size() < 100)) &&
              (!('preferences' in data) || (data.preferences is string && data.preferences.size() < 5000)) &&
-             (!('llmMemory' in data) || (data.llmMemory is string && data.llmMemory.size() < 100000));
+             (!('llmMemory' in data) || (data.llmMemory is string && data.llmMemory.size() < 100000)) &&
+             (!('trustScore' in data) || (data.trustScore is number)) &&
+             (!('penaltyPoints' in data) || (data.penaltyPoints is number));
     }
 
     function isValidCouple(data) {
@@ -45,73 +47,51 @@ service cloud.firestore {
              data.user1Id is string && data.user1Id.size() < 100 &&
              (!('user2Id' in data) || (data.user2Id is string && data.user2Id.size() < 100)) &&
              data.code is string && data.code.size() == 6 &&
+             (!('relationshipMode' in data) || (data.relationshipMode is string && data.relationshipMode.size() < 100)) &&
              data.createdAt is timestamp;
     }
 
-    function isValidDispute(data) {
-      return data.keys().hasAll(['id', 'coupleId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+    function isValidCommitment(data) {
+      return data.keys().hasAll(['id', 'coupleId', 'createdBy', 'title', 'status', 'createdAt', 'updatedAt']) &&
              data.id is string && data.id.size() < 100 &&
              data.coupleId is string && data.coupleId.size() < 100 &&
+             data.createdBy is string && data.createdBy.size() < 100 &&
              data.title is string && data.title.size() < 200 &&
-             data.status in ['active', 'resolved'] &&
-             (!('decision' in data) || (data.decision is string && data.decision.size() < 10000)) &&
+             data.status in ['draft', 'pending_confirmation', 'active', 'withdrawn_early', 'withdrawn_late', 'completed', 'missed', 'repair_pending', 'repaired', 'canceled'] &&
+             (!('stage' in data) || (data.stage is string && data.stage.size() < 100)) &&
+             (!('outcomeSummary' in data) || (data.outcomeSummary is string && data.outcomeSummary.size() < 10000)) &&
+             (!('appointmentDate' in data) || (data.appointmentDate is timestamp)) &&
+             (!('proofRequired' in data) || (data.proofRequired is bool)) &&
+             (!('penaltyApplied' in data) || (data.penaltyApplied is bool)) &&
+             (!('explicitConsentUser1' in data) || (data.explicitConsentUser1 is string)) &&
+             (!('explicitConsentUser2' in data) || (data.explicitConsentUser2 is string)) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
     }
 
-    function isValidMessage(data) {
-      return data.keys().hasAll(['id', 'disputeId', 'senderId', 'text', 'createdAt']) &&
+    function isValidCommitmentEvent(data) {
+      return data.keys().hasAll(['id', 'commitmentId', 'actorId', 'type', 'createdAt']) &&
              data.id is string && data.id.size() < 100 &&
-             data.disputeId is string && data.disputeId.size() < 100 &&
+             data.commitmentId is string && data.commitmentId.size() < 100 &&
+             data.actorId is string && data.actorId.size() < 100 &&
+             data.type is string && data.type.size() < 100 &&
+             (!('text' in data) || (data.text is string && data.text.size() < 10000)) &&
+             (!('metadata' in data) || (data.metadata is map)) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidTherapyMessage(data) {
+      return data.keys().hasAll(['id', 'userId', 'senderId', 'text', 'createdAt']) &&
+             data.id is string && data.id.size() < 100 &&
+             data.userId is string && data.userId.size() < 100 &&
              data.senderId is string && data.senderId.size() < 100 &&
-             (!('intendedFor' in data) || (data.intendedFor is string && data.intendedFor.size() < 100)) &&
              data.text is string && data.text.size() < 10000 &&
              data.createdAt is timestamp;
-    }
-
-    function isValidChatGPTLog(data) {
-      return data.keys().hasAll(['sessionId', 'role', 'content', 'createdAt']) &&
-             data.sessionId is string && data.sessionId.size() < 100 &&
-             data.role in ['user', 'assistant'] &&
-             data.content is string && data.content.size() < 100000 &&
-             data.createdAt is timestamp;
-    }
-
-    function isValidChatGPTSession(data) {
-      return data.keys().hasAll(['userId', 'title', 'status', 'createdAt', 'updatedAt']) &&
-             data.userId == request.auth.uid &&
-             data.title is string && data.title.size() < 200 &&
-             data.status in ['active', 'completed'] &&
-             (!('disputeId' in data) || (data.disputeId is string && data.disputeId.size() < 100)) &&
-             (!('summary' in data) || (data.summary is string && data.summary.size() < 100000)) &&
-             data.createdAt is timestamp &&
-             data.updatedAt is timestamp;
     }
 
     // ===============================================================
     // Rules
     // ===============================================================
-
-    match /chatgpt_sessions/{sessionId} {
-      allow read: if isOwner(resource.data.userId);
-      allow create: if isAuthenticated() && isValidChatGPTSession(request.resource.data);
-      allow update: if isOwner(resource.data.userId) && isValidChatGPTSession(request.resource.data) &&
-                    request.resource.data.userId == resource.data.userId &&
-                    request.resource.data.createdAt == resource.data.createdAt;
-    }
-
-    match /chatgpt_logs/{logId} {
-      function canAccessLog(sessionId) {
-        return sessionId != null &&
-               exists(/databases/$(database)/documents/chatgpt_sessions/$(sessionId)) &&
-               get(/databases/$(database)/documents/chatgpt_sessions/$(sessionId)).data.userId == request.auth.uid;
-      }
-
-      allow read: if isAuthenticated() && canAccessLog(resource.data.sessionId);
-      allow create: if isAuthenticated() && isValidChatGPTLog(request.resource.data) && 
-                    canAccessLog(request.resource.data.sessionId);
-      allow update: if false; // Logs are immutable
-    }
 
     match /users/{userId} {
       allow read: if isOwner(userId) || (isAuthenticated() && isCoupleMember(resource.data.coupleId));
@@ -120,9 +100,6 @@ service cloud.firestore {
     }
 
     match /couples/{coupleId} {
-      // Anyone authenticated can read a couple to check the code, but we should restrict it.
-      // Actually, we need to allow reading by code to join a couple.
-      // We can use a query: list where code == '123456'.
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && isValidCouple(request.resource.data) && request.resource.data.user1Id == request.auth.uid;
       allow update: if isAuthenticated() && isValidCouple(request.resource.data) && 
@@ -133,30 +110,48 @@ service cloud.firestore {
                     request.resource.data.createdAt == resource.data.createdAt;
     }
 
-    match /disputes/{disputeId} {
+    match /commitments/{commitmentId} {
       allow read: if isAuthenticated() && isCoupleMember(resource.data.coupleId);
-      allow create: if isAuthenticated() && isValidDispute(request.resource.data) && isCoupleMember(request.resource.data.coupleId);
-      allow update: if isAuthenticated() && isValidDispute(request.resource.data) && isCoupleMember(resource.data.coupleId) &&
+      allow create: if isAuthenticated() && isValidCommitment(request.resource.data) && isCoupleMember(request.resource.data.coupleId);
+      allow update: if isAuthenticated() && isValidCommitment(request.resource.data) && isCoupleMember(resource.data.coupleId) &&
                     request.resource.data.id == resource.data.id &&
                     request.resource.data.coupleId == resource.data.coupleId &&
+                    request.resource.data.createdBy == resource.data.createdBy &&
                     request.resource.data.createdAt == resource.data.createdAt;
     }
 
-    match /messages/{messageId} {
-      // To read a message, we need to check if the user is in the couple of the dispute.
-      // We can fetch the dispute to check the coupleId.
-      function canAccessMessage(disputeId) {
-        return disputeId != null &&
-               exists(/databases/$(database)/documents/disputes/$(disputeId)) &&
-               isCoupleMember(get(/databases/$(database)/documents/disputes/$(disputeId)).data.coupleId);
+    match /commitment_events/{eventId} {
+      function canAccessEvent(commitmentId) {
+        return commitmentId != null &&
+               exists(/databases/$(database)/documents/commitments/$(commitmentId)) &&
+               isCoupleMember(get(/databases/$(database)/documents/commitments/$(commitmentId)).data.coupleId);
       }
       
-      allow read: if isAuthenticated() && canAccessMessage(resource.data.disputeId);
-      allow create: if isAuthenticated() && isValidMessage(request.resource.data) && 
-                    canAccessMessage(request.resource.data.disputeId) &&
-                    (request.resource.data.senderId == request.auth.uid || request.resource.data.senderId == 'ai');
-      allow update: if false; // Messages are immutable
-      allow delete: if false; // Messages are immutable
+      allow read: if isAuthenticated() && canAccessEvent(resource.data.commitmentId);
+      allow create: if isAuthenticated() && isValidCommitmentEvent(request.resource.data) && 
+                    canAccessEvent(request.resource.data.commitmentId) &&
+                    (request.resource.data.actorId == request.auth.uid || request.resource.data.actorId == 'ai');
+      allow update: if false; // Events are immutable
+      allow delete: if false; // Events are immutable
+    }
+
+    match /therapyMessages/{messageId} {
+      allow read: if isOwner(resource.data.userId);
+      allow create: if isAuthenticated() && isValidTherapyMessage(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /mediation_drafts/{draftId} {
+      function canAccessDraft(commitmentId) {
+        return commitmentId != null &&
+               exists(/databases/$(database)/documents/commitments/$(commitmentId)) &&
+               isCoupleMember(get(/databases/$(database)/documents/commitments/$(commitmentId)).data.coupleId);
+      }
+      allow read: if isAuthenticated() && canAccessDraft(resource.data.commitmentId);
+      allow create: if false; // Only created by backend
+      allow update: if false; // Only updated by backend
+      allow delete: if false;
     }
   }
 }

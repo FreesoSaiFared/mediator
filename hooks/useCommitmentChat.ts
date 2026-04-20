@@ -1,23 +1,26 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, onSnapshot, doc, getDoc } from 'firebase/firestore';
-import { User, Dispute, Message, MediationDraft } from '@/types';
+import { User, Commitment, CommitmentEvent, MediationDraft } from '@/types';
 
-export function useDisputeChat(dispute: Dispute, profile: User) {
-  const [messages, setMessages] = useState<Message[]>([]);
+export function useCommitmentChat(commitment: Commitment, profile: User) {
+  const [events, setEvents] = useState<CommitmentEvent[]>([]);
   const [drafts, setDrafts] = useState<MediationDraft[]>([]);
   const [partnerProfile, setPartnerProfile] = useState<User | null>(null);
   const [partnerId, setPartnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAiTyping, setIsAiTyping] = useState(false);
 
+  const [couple, setCouple] = useState<any>(null);
+
   // 1. Fetch Partner Profile
   useEffect(() => {
     const fetchPartner = async () => {
-      if (!dispute.coupleId) return;
-      const coupleDoc = await getDoc(doc(db, 'couples', dispute.coupleId));
+      if (!commitment.coupleId) return;
+      const coupleDoc = await getDoc(doc(db, 'couples', commitment.coupleId));
       if (coupleDoc.exists()) {
         const data = coupleDoc.data();
+        setCouple(data);
         const pId = data.user1Id === profile.uid ? data.user2Id : data.user1Id;
         setPartnerId(pId || null);
         
@@ -30,39 +33,30 @@ export function useDisputeChat(dispute: Dispute, profile: User) {
       }
     };
     fetchPartner();
-  }, [dispute.coupleId, profile.uid]);
+  }, [commitment.coupleId, profile.uid]);
 
-  // 2. Listen to Messages (Air-Gapped)
+  // 2. Listen to Events
   useEffect(() => {
     const q = query(
-      collection(db, 'messages'),
-      where('disputeId', '==', dispute.id),
+      collection(db, 'commitment_events'),
+      where('commitmentId', '==', commitment.id),
       orderBy('createdAt', 'asc')
     );
 
     const unsubscribe = onSnapshot(q, (snap) => {
-      const fetched = snap.docs.map(doc => doc.data() as Message);
-      // Filter messages: only mine, AI's for me, or AI's for partner (if I'm the AI, but here we are users)
-      // Actually, the proxy logic says: User A sends to AI, AI sends to User B.
-      // So User A sees: Their messages, AI acknowledgments for them.
-      // User B sees: AI translated messages for them.
-      const filtered = fetched.filter(msg => {
-        if (msg.senderId === profile.uid) return true;
-        if (msg.senderId === 'ai' && msg.intendedFor === profile.uid) return true;
-        return false;
-      });
-      setMessages(filtered);
+      const fetched = snap.docs.map(doc => doc.data() as CommitmentEvent);
+      setEvents(fetched);
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [dispute.id, profile.uid]);
+  }, [commitment.id]);
 
   // 3. Listen to Mediation Drafts (Pending for me)
   useEffect(() => {
     const q = query(
       collection(db, 'mediation_drafts'),
-      where('disputeId', '==', dispute.id),
+      where('commitmentId', '==', commitment.id),
       where('senderId', '==', profile.uid),
       where('status', '==', 'pending'),
       orderBy('createdAt', 'desc')
@@ -74,7 +68,7 @@ export function useDisputeChat(dispute: Dispute, profile: User) {
     });
 
     return () => unsubscribe();
-  }, [dispute.id, profile.uid]);
+  }, [commitment.id, profile.uid]);
 
   // 4. Send Message Logic
   const sendMessage = useCallback(async (text: string) => {
@@ -85,7 +79,7 @@ export function useDisputeChat(dispute: Dispute, profile: User) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          disputeId: dispute.id,
+          commitmentId: commitment.id,
           senderId: profile.uid,
           text,
           partnerId
@@ -97,7 +91,7 @@ export function useDisputeChat(dispute: Dispute, profile: User) {
     } finally {
       setIsAiTyping(false);
     }
-  }, [dispute.id, profile.uid, partnerId]);
+  }, [commitment.id, profile.uid, partnerId]);
 
   // 5. Approve Draft Logic
   const approveDraft = useCallback(async (draftId: string, editedMessage?: string) => {
@@ -114,9 +108,10 @@ export function useDisputeChat(dispute: Dispute, profile: User) {
   }, []);
 
   return {
-    messages,
+    events,
     drafts,
     partnerProfile,
+    couple,
     loading,
     isAiTyping,
     sendMessage,

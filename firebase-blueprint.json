@@ -11,7 +11,9 @@
         "photoURL": { "type": "string", "description": "The user's profile photo URL." },
         "coupleId": { "type": "string", "description": "The ID of the couple this user belongs to." },
         "preferences": { "type": "string", "description": "The user's personal preferences and context for the AI." },
-        "llmMemory": { "type": "string", "description": "The user's imported personality information from other LLMs." }
+        "llmMemory": { "type": "string", "description": "The user's imported personality information from other LLMs." },
+        "trustScore": { "type": "number", "description": "The user's trust score." },
+        "penaltyPoints": { "type": "number", "description": "The user's penalty points." }
       },
       "required": ["uid", "email"]
     },
@@ -24,38 +26,44 @@
         "user1Id": { "type": "string", "description": "The ID of the first user." },
         "user2Id": { "type": "string", "description": "The ID of the second user." },
         "code": { "type": "string", "description": "A unique 6-digit code used to link the couple." },
+        "relationshipMode": { "type": "string", "description": "The relationship mode of the couple." },
         "createdAt": { "type": "string", "format": "date-time", "description": "When the couple was linked." }
       },
       "required": ["id", "user1Id", "code", "createdAt"]
     },
-    "Dispute": {
-      "title": "Dispute",
-      "description": "A decision or argument being mediated by the AI.",
+    "Commitment": {
+      "title": "Commitment",
+      "description": "A shared commitment being mediated by the AI.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "The dispute's unique ID." },
+        "id": { "type": "string", "description": "The commitment's unique ID." },
         "coupleId": { "type": "string", "description": "The ID of the couple involved." },
-        "title": { "type": "string", "description": "A short title for the dispute." },
-        "status": { "type": "string", "enum": ["active", "resolved"], "description": "The current status of the dispute." },
-        "decision": { "type": "string", "description": "The final decision made by the AI." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "When the dispute was created." },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "When the dispute was last updated." }
+        "title": { "type": "string", "description": "A short title for the commitment." },
+        "status": { "type": "string", "enum": ["active", "completed", "canceled"], "description": "The current status of the commitment." },
+        "stage": { "type": "string", "description": "The current stage of the commitment." },
+        "outcomeSummary": { "type": "string", "description": "A summary of the outcome." },
+        "appointmentDate": { "type": "string", "format": "date-time", "description": "The date of the commitment." },
+        "proofRequired": { "type": "boolean", "description": "Whether proof is required." },
+        "penaltyApplied": { "type": "boolean", "description": "Whether a penalty has been applied." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the commitment was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "When the commitment was last updated." }
       },
       "required": ["id", "coupleId", "title", "status", "createdAt", "updatedAt"]
     },
-    "Message": {
-      "title": "Message",
-      "description": "A message in a dispute thread.",
+    "CommitmentEvent": {
+      "title": "CommitmentEvent",
+      "description": "An event in a commitment thread.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "The message's unique ID." },
-        "disputeId": { "type": "string", "description": "The ID of the dispute this message belongs to." },
-        "senderId": { "type": "string", "description": "The ID of the user who sent the message, or 'ai'." },
-        "intendedFor": { "type": "string", "description": "The ID of the user this message is intended for, if sent by AI." },
-        "text": { "type": "string", "description": "The content of the message." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "When the message was sent." }
+        "id": { "type": "string", "description": "The event's unique ID." },
+        "commitmentId": { "type": "string", "description": "The ID of the commitment this event belongs to." },
+        "actorId": { "type": "string", "description": "The ID of the user who triggered the event, or 'ai'." },
+        "type": { "type": "string", "description": "The type of the event." },
+        "text": { "type": "string", "description": "The content of the event." },
+        "metadata": { "type": "object", "description": "Additional metadata for the event." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the event occurred." }
       },
-      "required": ["id", "disputeId", "senderId", "text", "createdAt"]
+      "required": ["id", "commitmentId", "actorId", "type", "createdAt"]
     }
   },
   "firestore": {
@@ -67,13 +75,13 @@
       "schema": { "$ref": "#/entities/Couple" },
       "description": "Stores linked couples."
     },
-    "/disputes/{disputeId}": {
-      "schema": { "$ref": "#/entities/Dispute" },
-      "description": "Stores disputes and decisions."
+    "/commitments/{commitmentId}": {
+      "schema": { "$ref": "#/entities/Commitment" },
+      "description": "Stores commitments and decisions."
     },
-    "/messages/{messageId}": {
-      "schema": { "$ref": "#/entities/Message" },
-      "description": "Stores messages within disputes."
+    "/commitment_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CommitmentEvent" },
+      "description": "Stores events within commitments."
     }
   }
 }
